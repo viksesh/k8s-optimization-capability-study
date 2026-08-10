@@ -1,0 +1,9 @@
+# Credentials
+.env
+*.pem
+*.key
+kubeconfig*
+.kube/
+
+# OS
+.DS_Store
