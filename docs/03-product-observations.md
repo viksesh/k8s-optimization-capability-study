@@ -23,6 +23,12 @@ deciding whether to trust it.
 
 **Why this is the most important one: it causes the product to be mis-measured.**
 
+> **Update:** the entitlement was later activated and the subsystem began
+> applying changes within hours. The defect stands — for five days the interface
+> read `Active` while the controllers logged a permission failure every ten
+> minutes and nothing was applied. The state was knowable the entire time; it
+> simply was not surfaced.
+
 ### What happens
 
 1. Automation is toggled on. The UI correctly shows *"Thanks for applying! We
@@ -162,10 +168,18 @@ clock icon looks like nothing is happening.
 ## A note on fairness
 
 These observations concern one product because it is the one this study drove
-hardest. The comparison product has its own rough edges, including one arguably
-more serious than anything above: **it returned no recommendation for a workload
-that was actively crash-looping on memory, while its own dashboard counted 493
-OOMKill events** `[console]`.
+hardest, not because the other is cleaner.
+
+The comparison product has an equivalent visibility problem, and it is arguably
+worse: **it returned no recommendation for a workload actively crash-looping on
+memory, while its own dashboard counted 493 OOMKill events** `[console]`. Two
+mechanisms plausibly explain that — the workload was never opted in to its
+autoscaler, and it documents a circuit breaker that disables optimization for
+workloads exceeding 20 OOM kills per hour `[docs]`, which this one did.
+
+**Either explanation is defensible engineering. Neither is shown to the user.**
+The row simply reads `N/A`. That is the same failure as OBS-1 and OBS-4 in a
+different product: a considered decision rendered as an absence.
 
 The general lesson applies to the whole category. **These tools are frequently
 doing more than their interfaces admit** — detecting things they never surface,

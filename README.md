@@ -18,10 +18,13 @@ at a workload that is genuinely broken.
 
 Three honest caveats, because they bound everything here:
 
-1. **This measures recommendation quality, not applied outcomes.** At the time
-   of writing, neither tool had changed a single workload spec — one was gated on
-   an entitlement, the other had no workloads opted in. Every guardrail behaviour
-   that requires a tool to actually *act* is therefore untested.
+1. **Applied outcomes are only partly covered.** For most of the study neither
+   tool had changed anything — one gated on an entitlement, the other on
+   per-workload opt-in. Late in the run one tool's automation was activated and
+   began applying changes; the other still had no workloads opted in. So
+   recommendation quality is well covered, applied behaviour is covered for one
+   tool only, and the highest-stakes guardrail — whether a strict disruption
+   budget holds — remains untested because nothing has evicted anything.
 2. **The arms are not symmetric at the node layer**, deliberately. Cast AI was
    run in its default mode, where it supersedes the cluster autoscaler;
    PerfectScale recommends changes to the one you already run. Workload-level
@@ -64,14 +67,27 @@ Used throughout. The point is that you can tell a measurement from a claim.
 
 ---
 
-## The three findings that matter most
+## The findings that matter most
 
-**Both products detect a broken workload. Only one proposed fixing it.** Against
-a container deliberately capped below the memory it needs, PerfectScale raised
-the limit — a change that costs money and fixes a crash loop. Cast AI's workload
-autoscaler returned no recommendation, while its own dashboard counted 493
-OOMKill events. A tool oriented on reduction cannot repair an under-provisioned
-workload, and most of them are oriented on reduction.
+**Both products saw a broken workload. Only one proposed fixing it — but the
+reason is more interesting than it first looks.** Against a container capped
+below the memory it needs, PerfectScale named the state (`OOM`,
+`UnderProvisionedMemLimit` — typed indicators in an in-cluster object) and
+recommended *raising* the limit: a change that costs money and ends a crash loop.
+Cast AI returned no recommendation while its own dashboard counted 493 OOMKill
+events.
+
+**The honest caveat:** Cast AI's workload autoscaler requires per-workload opt-in
+and this workload was never opted in, so the missing recommendation is explained
+by configuration, not incapacity. Cast AI also documents an OOM handler *and* a
+circuit breaker — 20 OOM kills in a rolling hour disables optimization for that
+workload `[docs]`. Ours ran at ~22/hour, above that threshold, so it would likely
+have tripped anyway — **inferred, not observed.**
+
+The real difference is philosophical, and both positions are defensible:
+persistent OOM as *probably an application bug, stop touching it*, versus *the
+limit is too low, raise it*. What is less defensible is that the first happens
+silently — the workload just shows `N/A`.
 
 **Timing changes the answer.** At 21 hours, PerfectScale advertised 92% potential
 savings and had recommended none of it; Cast AI advertised 26% and had itemised
@@ -83,6 +99,12 @@ over a day or two is measuring their own timing, not the products.**
 two vendor stacks requested very different amounts of capacity, and the larger
 one caused an additional node to be provisioned before either tool had saved
 anything. Overhead is a line item, not a footnote.
+
+**And one that cost this study a wrong answer for two days:** optimization can
+happen at the admission webhook rather than by patching your manifests. Diffing
+Deployment specs showed "nothing applied" while the running pods had already been
+changed. **If you evaluate one of these tools, check the pod, not the
+controller** — see [Methodology](METHODOLOGY.md#a-correction-worth-repeating).
 
 ---
 

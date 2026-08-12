@@ -71,13 +71,41 @@ This caught real errors. Two examples:
   licence-blocked and inert. Without checking the cluster, the study would have
   recorded a flattering-but-false conclusion about product conservatism.
 
+## A correction worth repeating
+
+**For two days this study reported that nothing had been applied. It was
+checking the wrong layer.**
+
+One product does not patch your Deployments. It mutates pods at the admission
+webhook, so the controller keeps declaring the original values while the running
+pods carry the changed ones:
+
+| Layer | CPU limit |
+| --- | --- |
+| Deployment spec | `150m` |
+| ReplicaSet template | `150m` |
+| **Running pod** | **removed** |
+
+A `kubectl get deploy` diff shows nothing. A `kubectl get pod` diff shows the
+change.
+
+This is a genuine architectural strength — **your Git-declared manifests are
+never modified, so a GitOps controller never sees drift** — and it is also a
+trap for anyone evaluating these tools by diffing manifests. Check the pod.
+
 ## Known limitations
 
-**Nothing was applied.** At time of writing neither tool had modified a workload
-spec — one gated on entitlement, the other with no workloads opted in. So every
-finding is about *recommendation quality*. Guardrail behaviour under real
-mutation is untested, including the two most interesting cases: whether a
-strict PDB is honoured, and whether a memory cut respects a JVM heap ceiling.
+**Applied behaviour is covered for one tool only.** For most of the run neither
+tool had changed anything — one gated on entitlement, the other on per-workload
+opt-in. Late in the study one tool's automation was activated and applied three
+changes, all reliability fixes (CPU limit removals) and no cost reductions. The
+other still had no workloads opted in.
+
+So recommendation quality is well covered; applied behaviour is covered for one
+tool; and **the two most interesting guardrails remain untested** — whether a
+strict PodDisruptionBudget is honoured (nothing has evicted anything) and whether
+a memory cut respects a JVM heap ceiling (the JVM was deliberately left untouched
+while the same tool acted on other workloads in the same window).
 
 **Node-layer arms are asymmetric.** Cast AI ran in default mode, superseding the
 cluster autoscaler. PerfectScale recommends changes to it. Workload-level
